@@ -43,6 +43,10 @@
   .frissult { animation:villan 1.2s; }
   @keyframes villan { 0% { background:#c8f0d6; border-color:#1e8a4c; } 100% { background:#fff; } }
   .info { background:#fff6db; color:#7a5a00; padding:10px; border-radius:8px; font-size:14px; margin-bottom:10px; display:none; }
+  .kerdes { background:#e6f4ea; color:#14532d; padding:12px; border-radius:8px; font-size:17px; font-weight:600; margin-bottom:10px; }
+  .kerdes.munka { background:var(--kek2); color:var(--kek); }
+  .kerdes .halvany { font-weight:400; }
+  .varja { border:2px solid #1e8a4c !important; background:#f3fbf6 !important; }
   .hiba { background:#fdecea; color:#8a1f13; padding:10px; border-radius:8px; font-size:14px; display:none; margin-bottom:10px; }
 
   /* ===== PDF-lap ===== */
@@ -75,18 +79,19 @@
   <div class="kartya">
     <h2>Alapadatok</h2>
     <div class="racs">
-      <div><label>Név</label><div class="mezo"><input id="nev" placeholder="pl. Kovács János"><button class="kismik" data-mezo="nev" title="Név diktálása">🎤</button></div></div>
-      <div><label>Cég / vállalkozás</label><div class="mezo"><input id="ceg" placeholder="pl. Kovács Épületgépészet"><button class="kismik" data-mezo="ceg" title="Cég diktálása">🎤</button></div></div>
-      <div><label>Dátum</label><div class="mezo"><input id="datum" type="date"><button class="kismik" data-mezo="datum" title="Dátum diktálása (pl. „ma”, „tegnap”, „december 17”)">🎤</button></div></div>
-      <div><label>Munkaórák (nem kötelező)</label><div class="mezo"><input id="orak" placeholder="pl. 8 óra"><button class="kismik" data-mezo="orak" title="Munkaórák diktálása">🎤</button></div></div>
+      <div><label>Név</label><div class="mezo"><input id="nev" placeholder="pl. Kovács János"></div></div>
+      <div><label>Cég / vállalkozás</label><div class="mezo"><input id="ceg" placeholder="pl. Kovács Épületgépészet"></div></div>
+      <div><label>Dátum</label><div class="mezo"><input id="datum" type="date"></div></div>
+      <div><label>Munkaórák (nem kötelező)</label><div class="mezo"><input id="orak" placeholder="pl. 8 óra"></div></div>
     </div>
-    <p class="halvany">Nem kell kattintani: diktálás közben mondd így: <b>„név Kovács János”</b>, <b>„cég Kovács Épületgépészet”</b>, <b>„dátum ma”</b> (vagy „tegnap”, „december 17”), <b>„munkaidő 8 óra”</b>, <b>„megjegyzés …”</b>. A mező melletti 🎤 gomb is használható.</p>
+    <p class="halvany">Nem kell semmit nyomkodni: az app kérdez, te csak válaszolsz. Bármikor mondhatod így is: <b>„név Kovács János”</b>, <b>„cég Kovács Épületgépészet”</b>, <b>„dátum ma”</b> (vagy „tegnap”, „december 17”), <b>„munkaidő 8 óra”</b>, <b>„megjegyzés …”</b>. Vagy kattints bele egy mezőbe, és mondd be, ami oda kell.</p>
   </div>
 
   <div class="kartya">
     <h2>Diktálás</h2>
     <div class="info" id="info">Így minden megnyitáskor engedélyt kér a mikrofonhoz. Ha nem akarod, hogy kérdezzen, az appot a <b>„Munkanapló indítása”</b> ikonnal nyisd meg: ott egyszer kell engedélyezni, és utána megjegyzi.</div>
     <div class="hiba" id="hiba"></div>
+    <div class="kerdes" id="kerdes"></div>
     <button class="mik" id="mikGomb">🎤 <span id="mikSzoveg">Diktálás indítása</span></button>
     <div class="elo" id="elo"></div>
     <label style="margin-top:10px">Ide kerül a szöveg (javíthatod is)</label>
@@ -105,7 +110,7 @@
 
   <div class="kartya">
     <h2>Megjegyzés (nem kötelező)</h2>
-    <div class="mezo"><textarea id="megjegyzes" placeholder="pl. Anyagot a megrendelő biztosította."></textarea><button class="kismik" data-mezo="megjegyzes" title="Megjegyzés diktálása">🎤</button></div>
+    <div class="mezo"><textarea id="megjegyzes" placeholder="pl. Anyagot a megrendelő biztosította."></textarea></div>
   </div>
 
   <div class="kartya">
@@ -264,7 +269,8 @@ function feldolgoz(txt) {
   const p = mezoParancs(txt);
   p.mezok.forEach(([mezo, ertek]) => mezoBeallit(mezo, ertek));
   txt = p.maradek;
-  if (!txt.trim()) return;
+  if (!txt.trim()) { frissitKerdesMind(); return; }
+  if (mezobeIrja(txt)) return;
   // "következő" / "új tétel" -> új sor, "kész" -> leállás
   const reszek = txt.split(/(?:^|\s)(?:következő|új tétel|új sor)(?=[\s.,!?]|$)[.,!?]?/i);
   const VEGE = /(?:^|\s)(?:kész|befejeztem|vége)[.!]?\s*$/i;
@@ -323,32 +329,45 @@ function mezoErtek(mezo, txt) {
   if (mezo === 'nev' || mezo === 'ceg') return txt.split(/\s+/).map((s, i) => (i && /^(és|és társa|társa|a|az)$/i.test(s)) ? s.toLowerCase() : s.charAt(0).toUpperCase() + s.slice(1)).join(' ');
   return szep(txt);
 }
-let mezoRec = null;
-document.querySelectorAll('.kismik').forEach(gomb => {
-  gomb.onclick = () => {
-    if (!SR) { hiba('Ez a böngésző nem tud diktálást fogadni. Használd a Google Chrome-ot.'); return; }
-    if (mezoRec) { mezoRec.stop(); return; }          // második koppintás: leállítás
-    if (felvesz) stop();                               // a nagy diktálás ne fusson közben
-    hiba('');
-    const mezo = gomb.dataset.mezo, el = $(mezo);
-    const r = new SR(); r.lang = 'hu-HU'; r.continuous = false; r.interimResults = false;
-    mezoRec = r; gomb.classList.add('felvesz');
-    r.onresult = e => {
-      const txt = e.results[0][0].transcript;
-      const ertek = mezoErtek(mezo, txt);
-      if (ertek == null) { hiba('Nem értettem a dátumot („' + txt + '”). Mondd így: „ma”, „tegnap” vagy „december 17”.'); return; }
-      el.value = (mezo === 'megjegyzes' && el.value.trim()) ? el.value.trim() + ' ' + ertek : ertek;
-      allapot[mezo] = el.value; ment();
-    };
-    r.onerror = e => {
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') hiba('A mikrofont nem engedélyezted. Nyisd meg az appot Chrome-ban, és engedélyezd a mikrofont.');
-      else if (e.error === 'network') hiba('A diktáláshoz internetkapcsolat kell.');
-      else if (e.error === 'no-speech') hiba('Nem hallottam semmit. Nyomd meg újra a 🎤 gombot, és beszélj.');
-    };
-    r.onend = () => { gomb.classList.remove('felvesz'); mezoRec = null; };
-    try { r.start(); } catch (e) { gomb.classList.remove('felvesz'); mezoRec = null; }
-  };
-});
+// ---------- Melyik mezőbe menjen a diktált szöveg? ----------
+// 1. Ha egy alapadat-mezőbe belekattintottál, abba.
+// 2. Ha még nincs név, az első mondat a név; ha nincs cég, a következő a cég.
+// 3. Minden más munkaként kerül a listába.
+const ALAPMEZOK = ['nev','ceg','datum','orak','megjegyzes'];
+const MEZO_NEV = { nev:'a neved', ceg:'a céged nevét', datum:'a dátumot (pl. „ma”, „tegnap”, „december 17”)', orak:'a munkaidőt (pl. „8 óra”)', megjegyzes:'a megjegyzést' };
+function celMezo() {
+  const a = document.activeElement;
+  if (a && ALAPMEZOK.includes(a.id)) return { mezo:a.id, kattintott:true };
+  if (!allapot.nev) return { mezo:'nev' };
+  if (!allapot.ceg && !allapot.cegKihagy) return { mezo:'ceg' };
+  return null;
+}
+function frissitKerdes() {
+  const c = celMezo(), k = $('kerdes');
+  if (!c) { k.innerHTML = '👉 Most mondd, milyen munkát végeztél.'; k.className = 'kerdes munka'; return; }
+  k.innerHTML = '👉 Mondd be ' + MEZO_NEV[c.mezo] + '.' + (c.mezo === 'ceg' && !c.kattintott ? ' <span class="halvany">(Ha nincs, mondd: „nincs”.)</span>' : '');
+  k.className = 'kerdes';
+  ALAPMEZOK.forEach(m => $(m).classList.toggle('varja', m === c.mezo));
+}
+function frissitKerdesMind() { ALAPMEZOK.forEach(m => $(m).classList.remove('varja')); frissitKerdes(); }
+document.addEventListener('focusin', frissitKerdesMind);
+document.addEventListener('focusout', () => setTimeout(frissitKerdesMind, 0));
+ALAPMEZOK.forEach(m => ['input','click','focus'].forEach(ev => $(m).addEventListener(ev, () => setTimeout(frissitKerdesMind, 0))));
+
+// Igaz, ha a szöveget egy alapadat-mező kapta meg.
+function mezobeIrja(txt) {
+  const c = celMezo();
+  if (!c) return false;
+  const tiszta = txt.trim().replace(/[.!]$/, '');
+  if (c.mezo === 'ceg' && !c.kattintott && /^(nincs|nincsen|nem kell|kihagyom|kihagy|nincs cég|egyéni vállalkozó vagyok|magánszemély)$/i.test(tiszta)) {
+    allapot.cegKihagy = true; ment();
+  } else {
+    mezoBeallit(c.mezo, tiszta);
+  }
+  if (c.kattintott) document.activeElement.blur();   // utána újra a munkák jönnek
+  frissitKerdesMind();
+  return true;
+}
 
 // ---------- PDF ----------
 function esc(s) { return String(s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
@@ -397,6 +416,7 @@ $('pdfGomb').onclick = async () => {
 $('nyomtat').onclick = () => { pdfLapEpit(); window.print(); };
 
 betolt();
+frissitKerdesMind();
 
 // ---------- Automatikus indítás ----------
 if (location.protocol === 'file:') $('info').style.display = 'block';
