@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Munkanapló – diktálásból PDF</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<style>
+  :root { --kek:#1d4e89; --kek2:#e8f0fa; --piros:#c0392b; --szurke:#6b7280; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:#f3f5f8; color:#1f2933; }
+  header { background:var(--kek); color:#fff; padding:14px 18px; }
+  header h1 { margin:0; font-size:20px; }
+  header p { margin:2px 0 0; font-size:13px; opacity:.85; }
+  main { max-width:760px; margin:0 auto; padding:14px; }
+  .kartya { background:#fff; border-radius:12px; padding:14px; margin-bottom:14px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  .kartya h2 { margin:0 0 10px; font-size:16px; color:var(--kek); }
+  .racs { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .racs .teljes { grid-column:1/-1; }
+  label { font-size:12px; color:var(--szurke); display:block; margin-bottom:3px; }
+  input, textarea { width:100%; font:inherit; font-size:16px; padding:9px 10px; border:1px solid #cfd6df; border-radius:8px; background:#fff; }
+  textarea { resize:vertical; min-height:90px; }
+  button { font:inherit; border:0; border-radius:10px; cursor:pointer; padding:11px 14px; font-size:15px; }
+  .mik { width:100%; font-size:19px; padding:18px; background:var(--kek); color:#fff; display:flex; align-items:center; justify-content:center; gap:10px; }
+  .mik.felvesz { background:var(--piros); animation:pulz 1.2s infinite; }
+  @keyframes pulz { 50% { opacity:.75; } }
+  .gombsor { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .gombsor button { flex:1; }
+  .masodlagos { background:var(--kek2); color:var(--kek); }
+  .fo { background:#1e8a4c; color:#fff; font-weight:600; }
+  .halvany { color:var(--szurke); font-size:13px; margin:8px 0 0; }
+  .elo { color:var(--szurke); font-style:italic; min-height:20px; font-size:14px; margin-top:6px; }
+  .tetel { display:flex; gap:8px; align-items:flex-start; border-bottom:1px solid #eef1f4; padding:8px 0; }
+  .tetel .sz { font-weight:700; color:var(--kek); min-width:22px; padding-top:9px; }
+  .tetel textarea { min-height:44px; flex:1; }
+  .tetel .menny { width:110px; }
+  .tetel .torol { background:none; color:var(--piros); font-size:20px; padding:6px 8px; }
+  .ures { color:var(--szurke); text-align:center; padding:16px 0; }
+  .mezo { display:flex; gap:6px; align-items:stretch; }
+  .mezo input, .mezo textarea { flex:1; min-width:0; }
+  .kismik { background:var(--kek2); color:var(--kek); padding:0 12px; font-size:18px; flex:none; }
+  .kismik.felvesz { background:var(--piros); color:#fff; animation:pulz 1.2s infinite; }
+  .frissult { animation:villan 1.2s; }
+  @keyframes villan { 0% { background:#c8f0d6; border-color:#1e8a4c; } 100% { background:#fff; } }
+  .info { background:#fff6db; color:#7a5a00; padding:10px; border-radius:8px; font-size:14px; margin-bottom:10px; display:none; }
+  .hiba { background:#fdecea; color:#8a1f13; padding:10px; border-radius:8px; font-size:14px; display:none; margin-bottom:10px; }
+
+  /* ===== PDF-lap ===== */
+  #pdfLap { position:absolute; left:-10000px; top:0; width:190mm; background:#fff; color:#111; font-family:Arial,Helvetica,sans-serif; font-size:11pt; padding:0; }
+  #pdfLap h1 { font-size:20pt; margin:0 0 2mm; color:#1d4e89; }
+  #pdfLap .fej { display:flex; justify-content:space-between; border-bottom:2px solid #1d4e89; padding-bottom:3mm; margin-bottom:5mm; }
+  #pdfLap .fej div { font-size:10pt; line-height:1.5; }
+  #pdfLap table { width:100%; border-collapse:collapse; }
+  #pdfLap th { background:#1d4e89; color:#fff; text-align:left; padding:2.5mm; font-size:10pt; }
+  #pdfLap td { border-bottom:1px solid #ccd3dc; padding:2.5mm; vertical-align:top; }
+  #pdfLap tr:nth-child(even) td { background:#f4f7fb; }
+  #pdfLap .megj { margin-top:6mm; font-size:10pt; white-space:pre-wrap; }
+  #pdfLap .alair { margin-top:18mm; display:flex; justify-content:space-between; font-size:10pt; }
+  #pdfLap .alair div { width:70mm; border-top:1px solid #333; text-align:center; padding-top:1.5mm; }
+  #pdfLap .lab { margin-top:10mm; font-size:8pt; color:#888; text-align:right; }
+
+  @media print {
+    body > *:not(#pdfLap) { display:none !important; }
+    #pdfLap { position:static; width:auto; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎙️ Munkanapló</h1>
+  <p>Mondd el, mit csináltál – az app leírja és PDF-et készít belőle.</p>
+</header>
+
+<main>
+  <div class="kartya">
+    <h2>Alapadatok</h2>
+    <div class="racs">
+      <div><label>Név</label><div class="mezo"><input id="nev" placeholder="pl. Kovács János"><button class="kismik" data-mezo="nev" title="Név diktálása">🎤</button></div></div>
+      <div><label>Cég / vállalkozás</label><div class="mezo"><input id="ceg" placeholder="pl. Kovács Épületgépészet"><button class="kismik" data-mezo="ceg" title="Cég diktálása">🎤</button></div></div>
+      <div><label>Dátum</label><div class="mezo"><input id="datum" type="date"><button class="kismik" data-mezo="datum" title="Dátum diktálása (pl. „ma”, „tegnap”, „december 17”)">🎤</button></div></div>
+      <div><label>Munkaórák (nem kötelező)</label><div class="mezo"><input id="orak" placeholder="pl. 8 óra"><button class="kismik" data-mezo="orak" title="Munkaórák diktálása">🎤</button></div></div>
+    </div>
+    <p class="halvany">Nem kell kattintani: diktálás közben mondd így: <b>„név Kovács János”</b>, <b>„cég Kovács Épületgépészet”</b>, <b>„dátum ma”</b> (vagy „tegnap”, „december 17”), <b>„munkaidő 8 óra”</b>, <b>„megjegyzés …”</b>. A mező melletti 🎤 gomb is használható.</p>
+  </div>
+
+  <div class="kartya">
+    <h2>Diktálás</h2>
+    <div class="info" id="info">Így minden megnyitáskor engedélyt kér a mikrofonhoz. Ha nem akarod, hogy kérdezzen, az appot a <b>„Munkanapló indítása”</b> ikonnal nyisd meg: ott egyszer kell engedélyezni, és utána megjegyzi.</div>
+    <div class="hiba" id="hiba"></div>
+    <button class="mik" id="mikGomb">🎤 <span id="mikSzoveg">Diktálás indítása</span></button>
+    <div class="elo" id="elo"></div>
+    <label style="margin-top:10px">Ide kerül a szöveg (javíthatod is)</label>
+    <textarea id="szoveg" placeholder="pl. Csőszerelés az XY utcában, 66 méter csövet cseréltem"></textarea>
+    <div class="gombsor">
+      <button class="fo" id="hozzaad">➕ Tétel hozzáadása</button>
+      <button class="masodlagos" id="torolSzoveg">Szöveg törlése</button>
+    </div>
+    <p class="halvany">Tipp: ha diktálás közben azt mondod, <b>„következő”</b> vagy <b>„új tétel”</b>, az app magától új sort kezd. Ha azt mondod, <b>„kész”</b>, leáll.</p>
+  </div>
+
+  <div class="kartya">
+    <h2>Elvégzett munkák</h2>
+    <div id="lista"></div>
+  </div>
+
+  <div class="kartya">
+    <h2>Megjegyzés (nem kötelező)</h2>
+    <div class="mezo"><textarea id="megjegyzes" placeholder="pl. Anyagot a megrendelő biztosította."></textarea><button class="kismik" data-mezo="megjegyzes" title="Megjegyzés diktálása">🎤</button></div>
+  </div>
+
+  <div class="kartya">
+    <div class="gombsor" style="margin-top:0">
+      <button class="fo" id="pdfGomb" style="font-size:17px;padding:15px">📄 PDF mentése</button>
+    </div>
+    <div class="gombsor">
+      <button class="masodlagos" id="nyomtat">🖨️ Nyomtatás</button>
+      <button class="masodlagos" id="ujNap">🗓️ Új nap (lista ürítése)</button>
+    </div>
+  </div>
+</main>
+
+<div id="pdfLap"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const TAR = 'munkanaplo_v1';
+let allapot = { nev:'', ceg:'', datum:'', orak:'', megjegyzes:'', tetelek:[] };
+
+// ---------- Mentés a böngészőbe ----------
+function betolt() {
+  try { Object.assign(allapot, JSON.parse(localStorage.getItem(TAR)) || {}); } catch(e) {}
+  if (!allapot.datum) allapot.datum = new Date().toISOString().slice(0,10);
+  ['nev','ceg','datum','orak','megjegyzes'].forEach(k => $(k).value = allapot[k] || '');
+  rajzol();
+}
+function ment() { localStorage.setItem(TAR, JSON.stringify(allapot)); }
+['nev','ceg','datum','orak','megjegyzes'].forEach(k => $(k).addEventListener('input', e => { allapot[k] = e.target.value; ment(); }));
+
+// ---------- Mennyiség felismerése ----------
+const EGYSEG = '(?:folyóméter|négyzetméter|köbméter|méter|m2|m²|m3|m|centi(?:méter)?|cm|darab|db|óra|órát|órán|liter|l|kiló(?:gramm)?|kg|zsák|tekercs|szál|csomag)';
+function mennyiseg(szoveg) {
+  const re = new RegExp('(\\d+(?:[.,]\\d+)?)\\s*(' + EGYSEG + ')(?![a-záéíóöőúüű])', 'gi');
+  const talalt = [];
+  let m;
+  while ((m = re.exec(szoveg))) {
+    let e = m[2].toLowerCase();
+    e = ({'méter':'m','folyóméter':'fm','négyzetméter':'m²','m2':'m²','köbméter':'m³','m3':'m³','centi':'cm','centiméter':'cm','darab':'db','órát':'óra','órán':'óra','liter':'l','kiló':'kg','kilogramm':'kg'})[e] || e;
+    talalt.push(m[1] + ' ' + e);
+  }
+  return talalt.join(', ');
+}
+function szep(s) {
+  s = s.trim().replace(/\s+/g,' ');
+  if (!s) return s;
+  s = s.charAt(0).toUpperCase() + s.slice(1);
+  return s;
+}
+
+// ---------- Tételek ----------
+function hozzaad(szoveg) {
+  szoveg = szep(szoveg);
+  if (!szoveg) return;
+  allapot.tetelek.push({ leiras: szoveg, menny: mennyiseg(szoveg) });
+  ment(); rajzol();
+}
+function rajzol() {
+  const l = $('lista');
+  if (!allapot.tetelek.length) { l.innerHTML = '<div class="ures">Még nincs tétel. Diktálj valamit! 🙂</div>'; return; }
+  l.innerHTML = '';
+  allapot.tetelek.forEach((t, i) => {
+    const d = document.createElement('div');
+    d.className = 'tetel';
+    d.innerHTML = `<div class="sz">${i+1}.</div>
+      <textarea></textarea>
+      <input class="menny" placeholder="mennyiség">
+      <button class="torol" title="Törlés">✕</button>`;
+    const [ta, inp, btn] = [d.querySelector('textarea'), d.querySelector('input'), d.querySelector('button')];
+    ta.value = t.leiras; inp.value = t.menny;
+    ta.oninput = () => { t.leiras = ta.value; ment(); };
+    inp.oninput = () => { t.menny = inp.value; ment(); };
+    btn.onclick = () => { allapot.tetelek.splice(i,1); ment(); rajzol(); };
+    l.appendChild(d);
+  });
+}
+$('hozzaad').onclick = () => { hozzaad($('szoveg').value); $('szoveg').value = ''; };
+$('torolSzoveg').onclick = () => { $('szoveg').value = ''; };
+$('ujNap').onclick = () => {
+  if (!confirm('Biztosan üríted a listát és új napot kezdesz? (A név és a cég megmarad.)')) return;
+  allapot.tetelek = []; allapot.megjegyzes = ''; allapot.orak = '';
+  allapot.datum = new Date().toISOString().slice(0,10);
+  ['datum','orak','megjegyzes'].forEach(k => $(k).value = allapot[k]);
+  ment(); rajzol();
+};
+
+// ---------- Diktálás (beszédfelismerés) ----------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, felvesz = false;
+function hiba(uz) { const h = $('hiba'); h.textContent = uz; h.style.display = uz ? 'block' : 'none'; }
+
+if (!SR) {
+  hiba('Ez a böngésző nem tud diktálást fogadni. Használd a Google Chrome-ot (telefonon vagy gépen), vagy írd be kézzel a szöveget.');
+  $('mikGomb').disabled = true; $('mikGomb').style.opacity = .5;
+} else {
+  rec = new SR();
+  rec.lang = 'hu-HU';
+  rec.continuous = true;
+  rec.interimResults = true;
+
+  rec.onresult = e => {
+    let koztes = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i];
+      if (r.isFinal) feldolgoz(r[0].transcript);
+      else koztes += r[0].transcript;
+    }
+    $('elo').textContent = koztes;
+  };
+  rec.onerror = e => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { allit(false); hiba('A mikrofont nem engedélyezted. Kattints a címsor jobb szélén a mikrofon ikonra, és engedélyezd, vagy nyomd meg a nagy kék gombot.'); }
+    else if (e.error === 'network') hiba('A diktáláshoz internetkapcsolat kell.');
+    else if (e.error !== 'no-speech' && e.error !== 'aborted') hiba('Diktálási hiba: ' + e.error);
+  };
+  rec.onend = () => { if (felvesz) { try { rec.start(); } catch(e) {} } else allit(false); };
+}
+
+// Kulcsszavak: ha ezekkel kezded a mondatot, az alapadatokba kerül, nem a munkák közé.
+// bel: true = mondat közepén is felismeri (ezek ritkán fordulnak elő munkaleírásban)
+const KULCSOK = [
+  { m:'nev',        re:'a nevem|nevem|a név|név', bel:false },
+  { m:'ceg',        re:'a cégem neve|cégem neve|a cég neve|cég neve|cégnév|a cégem|cégem|cég|a vállalkozásom|vállalkozásom|vállalkozás', bel:false },
+  { m:'datum',      re:'a dátum|dátum', bel:true },
+  { m:'orak',       re:'a munkaidő|munkaidő|munkaórák|munkaóra|óraszám', bel:true },
+  { m:'megjegyzes', re:'megjegyzésként|megjegyzés', bel:true },
+];
+const KULCS_RE = new RegExp('(^|\\s)(?:' + KULCSOK.map(k => '(?<' + k.m + '>' + k.re + ')').join('|') + ')(?=[\\s:,.]|$)[:,.]?', 'gi');
+
+function mezoParancs(txt) {
+  txt = txt.trim();
+  const talalt = [];
+  for (const m of txt.matchAll(KULCS_RE)) {
+    const k = KULCSOK.find(k => m.groups[k.m]);
+    const kezdet = m.index + m[1].length;
+    if (k.bel || kezdet === 0 || talalt.length) talalt.push({ mezo:k.m, kezdet, veg:m.index + m[0].length });
+  }
+  if (!talalt.length) return { maradek: txt, mezok: [] };
+  const mezok = talalt.map((t, i) => {
+    const ertek = txt.slice(t.veg, i + 1 < talalt.length ? talalt[i+1].kezdet : txt.length)
+      .trim().replace(/^(?:az|a|pedig|is|legyen)\s+/i, '').replace(/[,.]$/, '').trim();
+    return [t.mezo, ertek];
+  }).filter(([, e]) => e);
+  return { maradek: txt.slice(0, talalt[0].kezdet), mezok };
+}
+function mezoBeallit(mezo, nyers) {
+  const ertek = mezoErtek(mezo, nyers);
+  if (ertek == null) { hiba('Nem értettem a dátumot („' + nyers + '”). Mondd így: „dátum ma”, „dátum tegnap” vagy „dátum december 17”.'); return; }
+  const el = $(mezo);
+  el.value = (mezo === 'megjegyzes' && el.value.trim()) ? el.value.trim() + ' ' + ertek : ertek;
+  allapot[mezo] = el.value; ment();
+  el.classList.remove('frissult'); void el.offsetWidth; el.classList.add('frissult');
+}
+
+function feldolgoz(txt) {
+  // Alapadatok kulcsszóval ("név …", "cég …", "dátum …", "munkaidő …", "megjegyzés …")
+  const p = mezoParancs(txt);
+  p.mezok.forEach(([mezo, ertek]) => mezoBeallit(mezo, ertek));
+  txt = p.maradek;
+  if (!txt.trim()) return;
+  // "következő" / "új tétel" -> új sor, "kész" -> leállás
+  const reszek = txt.split(/(?:^|\s)(?:következő|új tétel|új sor)(?=[\s.,!?]|$)[.,!?]?/i);
+  const VEGE = /(?:^|\s)(?:kész|befejeztem|vége)[.!]?\s*$/i;
+  reszek.forEach((r, i) => {
+    let leall = false;
+    if (VEGE.test(r)) { r = r.replace(VEGE, ''); leall = true; }
+    const ta = $('szoveg');
+    if (r.trim()) ta.value = (ta.value.trim() + ' ' + r.trim()).trim();
+    if (i < reszek.length - 1 || leall) { hozzaad(ta.value); ta.value = ''; }
+    if (leall) stop();
+  });
+}
+function allit(be) {
+  felvesz = be;
+  $('mikGomb').classList.toggle('felvesz', be);
+  $('mikSzoveg').textContent = be ? 'Figyelek… (koppints a leállításhoz)' : 'Diktálás indítása';
+  if (!be) $('elo').textContent = '';
+}
+function stop() {
+  allit(false);
+  try { rec.stop(); } catch(e) {}
+  const ta = $('szoveg');
+  if (ta.value.trim()) { hozzaad(ta.value); ta.value = ''; }
+}
+$('mikGomb').onclick = () => {
+  if (!rec) return;
+  if (felvesz) { stop(); return; }
+  hiba('');
+  try { rec.start(); allit(true); } catch(e) { hiba('Nem sikerült elindítani a diktálást: ' + e.message); }
+};
+
+// ---------- Alapadatok diktálása (mezőnként) ----------
+const HONAP = ['január','február','március','április','május','június','július','augusztus','szeptember','október','november','december'];
+function isoDatum(d) { return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+function datumBol(txt) {
+  const t = txt.toLowerCase().trim();
+  const ma = new Date(); ma.setHours(12,0,0,0);
+  const elter = n => { const d = new Date(ma); d.setDate(d.getDate() + n); return isoDatum(d); };
+  if (/tegnapelőtt/.test(t)) return elter(-2);
+  if (/tegnap/.test(t)) return elter(-1);
+  if (/holnap/.test(t)) return elter(1);
+  if (/\bma\b|^ma|mai/.test(t)) return elter(0);
+  let ev = ma.getFullYear(), ho = -1, nap = -1;
+  const evM = t.match(/\b(20\d\d)\b/); if (evM) ev = +evM[1];
+  HONAP.forEach((h, i) => { if (t.includes(h.slice(0, 5)) || t.includes(h)) ho = i; });
+  const szamok = (t.replace(/\b20\d\d\b/, '').match(/\d{1,2}/g) || []).map(Number);
+  if (ho >= 0 && szamok.length) nap = szamok[0];
+  else if (szamok.length >= 2) { ho = szamok[0] - 1; nap = szamok[1]; }  // pl. "12 17"
+  if (ho < 0 || ho > 11 || nap < 1 || nap > 31) return null;
+  return isoDatum(new Date(ev, ho, nap, 12));
+}
+function mezoErtek(mezo, txt) {
+  txt = txt.trim().replace(/[.!]$/, '');
+  if (mezo === 'datum') return datumBol(txt);
+  if (mezo === 'orak' && /^\d+([.,]\d+)?$/.test(txt)) return txt + ' óra';
+  if (mezo === 'nev' || mezo === 'ceg') return txt.split(/\s+/).map((s, i) => (i && /^(és|és társa|társa|a|az)$/i.test(s)) ? s.toLowerCase() : s.charAt(0).toUpperCase() + s.slice(1)).join(' ');
+  return szep(txt);
+}
+let mezoRec = null;
+document.querySelectorAll('.kismik').forEach(gomb => {
+  gomb.onclick = () => {
+    if (!SR) { hiba('Ez a böngésző nem tud diktálást fogadni. Használd a Google Chrome-ot.'); return; }
+    if (mezoRec) { mezoRec.stop(); return; }          // második koppintás: leállítás
+    if (felvesz) stop();                               // a nagy diktálás ne fusson közben
+    hiba('');
+    const mezo = gomb.dataset.mezo, el = $(mezo);
+    const r = new SR(); r.lang = 'hu-HU'; r.continuous = false; r.interimResults = false;
+    mezoRec = r; gomb.classList.add('felvesz');
+    r.onresult = e => {
+      const txt = e.results[0][0].transcript;
+      const ertek = mezoErtek(mezo, txt);
+      if (ertek == null) { hiba('Nem értettem a dátumot („' + txt + '”). Mondd így: „ma”, „tegnap” vagy „december 17”.'); return; }
+      el.value = (mezo === 'megjegyzes' && el.value.trim()) ? el.value.trim() + ' ' + ertek : ertek;
+      allapot[mezo] = el.value; ment();
+    };
+    r.onerror = e => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') hiba('A mikrofont nem engedélyezted. Nyisd meg az appot Chrome-ban, és engedélyezd a mikrofont.');
+      else if (e.error === 'network') hiba('A diktáláshoz internetkapcsolat kell.');
+      else if (e.error === 'no-speech') hiba('Nem hallottam semmit. Nyomd meg újra a 🎤 gombot, és beszélj.');
+    };
+    r.onend = () => { gomb.classList.remove('felvesz'); mezoRec = null; };
+    try { r.start(); } catch (e) { gomb.classList.remove('felvesz'); mezoRec = null; }
+  };
+});
+
+// ---------- PDF ----------
+function esc(s) { return String(s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function datumSzoveg(d) {
+  if (!d) return '';
+  const [y,m,n] = d.split('-').map(Number);
+  const dt = new Date(y, m-1, n);
+  return dt.toLocaleDateString('hu-HU', { year:'numeric', month:'long', day:'numeric', weekday:'long' });
+}
+function pdfLapEpit() {
+  const a = allapot;
+  const sorok = a.tetelek.map((t,i) => `<tr><td style="width:8mm">${i+1}.</td><td>${esc(t.leiras)}</td><td style="width:35mm">${esc(t.menny)}</td></tr>`).join('')
+    || '<tr><td colspan="3" style="color:#888">Nincs rögzített tétel.</td></tr>';
+  $('pdfLap').innerHTML = `
+    <div class="fej">
+      <div><h1>Munkanapló</h1>${esc(datumSzoveg(a.datum))}</div>
+      <div style="text-align:right">${a.ceg ? '<b>'+esc(a.ceg)+'</b><br>' : ''}${a.nev ? 'Munkát végezte: '+esc(a.nev)+'<br>' : ''}${a.orak ? 'Munkaidő: '+esc(a.orak) : ''}</div>
+    </div>
+    <table><thead><tr><th>#</th><th>Elvégzett munka</th><th>Mennyiség</th></tr></thead><tbody>${sorok}</tbody></table>
+    ${a.megjegyzes ? '<div class="megj"><b>Megjegyzés:</b><br>'+esc(a.megjegyzes)+'</div>' : ''}
+    <div class="alair"><div>Munkát végezte</div><div>Átvevő / megrendelő</div></div>
+    <div class="lab">Készült: ${new Date().toLocaleString('hu-HU')}</div>`;
+}
+$('pdfGomb').onclick = async () => {
+  if (felvesz) stop();
+  const ta = $('szoveg'); if (ta.value.trim()) { hozzaad(ta.value); ta.value = ''; }
+  pdfLapEpit();
+  const fajlnev = 'Munkanaplo_' + (allapot.datum || 'datum') + '.pdf';
+  if (window.html2pdf) {
+    const lap = $('pdfLap');
+    lap.style.left = '0'; lap.style.position = 'static';
+    try {
+      await html2pdf().set({
+        margin: 10, filename: fajlnev,
+        image: { type:'jpeg', quality:0.95 },
+        html2canvas: { scale:2, useCORS:true },
+        jsPDF: { unit:'mm', format:'a4', orientation:'portrait' },
+        pagebreak: { mode:['css','legacy'], avoid:'tr' }
+      }).from(lap).save();
+    } finally { lap.style.left = '-10000px'; lap.style.position = 'absolute'; }
+  } else {
+    alert('A PDF-készítő nem töltődött be (nincs internet?). Megnyitom a nyomtatást – ott válaszd a „Mentés PDF-ként” lehetőséget.');
+    window.print();
+  }
+};
+$('nyomtat').onclick = () => { pdfLapEpit(); window.print(); };
+
+betolt();
+
+// ---------- Automatikus indítás ----------
+if (location.protocol === 'file:') $('info').style.display = 'block';
+if (rec) {
+  // Megnyitáskor magától figyelni kezd, nem kell a gombra kattintani.
+  setTimeout(() => { if (!felvesz) { try { rec.start(); allit(true); } catch (e) {} } }, 400);
+}
+</script>
+</body>
+</html>
