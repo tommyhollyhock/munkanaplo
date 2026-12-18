@@ -65,7 +65,7 @@
 
   @media print {
     body > *:not(#pdfLap) { display:none !important; }
-    #pdfLap { position:static; width:auto; }
+    #pdfLap { position:static !important; left:0 !important; width:auto !important; }
   }
 </style>
 </head>
@@ -117,6 +117,7 @@
     <div class="gombsor" style="margin-top:0">
       <button class="fo" id="pdfGomb" style="font-size:17px;padding:15px">📄 PDF mentése</button>
     </div>
+    <div id="pdfUzenet" style="display:none;background:#e6f4ea;color:#14532d;padding:10px;border-radius:8px;margin-top:10px;font-size:15px"></div>
     <div class="gombsor">
       <button class="masodlagos" id="nyomtat">🖨️ Nyomtatás</button>
       <button class="masodlagos" id="ujNap">🗓️ Új nap (lista ürítése)</button>
@@ -396,23 +397,42 @@ $('pdfGomb').onclick = async () => {
   const ta = $('szoveg'); if (ta.value.trim()) { hozzaad(ta.value); ta.value = ''; }
   pdfLapEpit();
   const fajlnev = 'Munkanaplo_' + (allapot.datum || 'datum') + '.pdf';
-  if (window.html2pdf) {
-    const lap = $('pdfLap');
-    lap.style.left = '0'; lap.style.position = 'static';
-    try {
-      await html2pdf().set({
-        margin: 10, filename: fajlnev,
-        image: { type:'jpeg', quality:0.95 },
-        html2canvas: { scale:2, useCORS:true },
-        jsPDF: { unit:'mm', format:'a4', orientation:'portrait' },
-        pagebreak: { mode:['css','legacy'], avoid:'tr' }
-      }).from(lap).save();
-    } finally { lap.style.left = '-10000px'; lap.style.position = 'absolute'; }
-  } else {
+  if (!window.html2pdf) {
     alert('A PDF-készítő nem töltődött be (nincs internet?). Megnyitom a nyomtatást – ott válaszd a „Mentés PDF-ként” lehetőséget.');
-    window.print();
+    window.print(); return;
+  }
+  const mobil = /Android|iPhone|iPad/i.test(navigator.userAgent);
+  // Az ablakot rögtön a kattintáskor nyitjuk meg, különben a böngésző letiltja.
+  const ablak = mobil ? null : window.open('', '_blank');
+  if (ablak) ablak.document.write('<p style="font:18px sans-serif;padding:20px">PDF készül…</p>');
+  const gomb = $('pdfGomb'), felirat = gomb.innerHTML;
+  gomb.disabled = true; gomb.innerHTML = '⏳ PDF készül…';
+  const lap = $('pdfLap');
+  lap.style.left = '0'; lap.style.position = 'static';
+  try {
+    const blob = await html2pdf().set({
+      margin: 10, filename: fajlnev,
+      image: { type:'jpeg', quality:0.95 },
+      html2canvas: { scale:2, useCORS:true },
+      jsPDF: { unit:'mm', format:'a4', orientation:'portrait' },
+      pagebreak: { mode:['css','legacy'], avoid:'tr' }
+    }).from(lap).outputPdf('blob');
+    const url = URL.createObjectURL(new File([blob], fajlnev, { type:'application/pdf' }));
+    // Letöltés a Letöltések mappába
+    const a = document.createElement('a'); a.href = url; a.download = fajlnev;
+    document.body.appendChild(a); a.click(); a.remove();
+    // Megnyitás, hogy látszódjon és onnan nyomtatni is lehessen
+    if (ablak) ablak.location.href = url;
+    allapotUzenet('✅ Kész a PDF: <b>' + fajlnev + '</b> – a Letöltések mappába mentettem' + (ablak ? ', és megnyitottam egy új ablakban (ott a 🖨️ ikonnal ki is nyomtathatod).' : '.'));
+  } catch (e) {
+    if (ablak) ablak.close();
+    hiba('Nem sikerült a PDF-et elkészíteni: ' + e.message);
+  } finally {
+    lap.style.left = ''; lap.style.position = '';
+    gomb.disabled = false; gomb.innerHTML = felirat;
   }
 };
+function allapotUzenet(html) { const u = $('pdfUzenet'); u.innerHTML = html; u.style.display = 'block'; }
 $('nyomtat').onclick = () => { pdfLapEpit(); window.print(); };
 
 betolt();
